@@ -6,11 +6,52 @@
 //
 
 import Foundation
+import SwiftUI
 import XCTest
 
 @testable import OpenSourceLicenses
 
 final class OpenSourceLicensesTests: XCTestCase {
+  /// 같은 화면에서 목록을 비웠다가 다시 채우면 이전 선택 대신 새 첫 항목을 표시합니다.
+  @MainActor
+  func testRestoresFirstDetailAfterEmptyList() async {
+    let first = makeLicense(id: "first")
+    let second = makeLicense(id: "second")
+    _ = NSApplication.shared
+    var initial = OpenSourceLicensesView(licenses: [])
+    var displayed: String?
+    var didAppear = false
+    initial.onDetailChange = { id in
+      displayed = id
+      didAppear = true
+    }
+    let host = NSHostingView(rootView: initial)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 960, height: 540),
+      styleMask: [.titled], backing: .buffered, defer: false
+    )
+    window.contentView = host
+    defer { window.contentView = nil }
+
+    func verify(_ expected: String?, line: UInt = #line) async {
+      let deadline = ContinuousClock.now + .seconds(15)
+      repeat {
+        host.layoutSubtreeIfNeeded()
+        if didAppear && displayed == expected { return }
+        try? await Task.sleep(for: .milliseconds(20))
+      } while ContinuousClock.now < deadline
+      XCTFail("상세 화면 전환 실패: \(expected ?? "빈 목록")", line: line)
+    }
+
+    await verify(nil)
+    for licenses in [[first, second], [], [second, first]] {
+      var view = OpenSourceLicensesView(licenses: licenses)
+      view.onDetailChange = initial.onDetailChange
+      host.rootView = view
+      await verify(licenses.first?.id)
+    }
+  }
+
   func testShortensGitHubRepositoryDisplayName() {
     XCTAssertEqual(repositoryDisplayName("https://github.com/org/.github"), "org/.github")
     let name = "swift-man/OpenSourceLicensesView-macos"
