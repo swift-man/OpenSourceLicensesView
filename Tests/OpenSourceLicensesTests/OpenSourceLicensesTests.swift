@@ -12,6 +12,7 @@ import XCTest
 
 final class OpenSourceLicensesTests: XCTestCase {
   func testShortensGitHubRepositoryDisplayName() {
+    XCTAssertEqual(repositoryDisplayName("https://github.com/org/.github"), "org/.github")
     let name = "swift-man/OpenSourceLicensesView-macos"
     for suffix in ["", "/"] {
       XCTAssertEqual(repositoryDisplayName("https://github.com/" + name + suffix), name)
@@ -21,6 +22,11 @@ final class OpenSourceLicensesTests: XCTestCase {
   func testKeepsOtherDestinationsVisible() {
     for address in [
       "https://gitlab.com/org/project",
+      "https://github.com/org",
+      "https://GitHub.com/org/project",
+      "https://github.com/org/.",
+      "https://github.com/org/../",
+      "https://github.com/org/..",
       "https://github.com.example.org/org/project",
       "https://github.com/org/project/issues",
       "https://github.com/org/project?tab=readme",

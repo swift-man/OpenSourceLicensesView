@@ -31,7 +31,7 @@ public struct OpenSourceLicensesView: View {
     _selection = State(initialValue: licenses.first?.id)
   }
 
-  /// 좌측 패키지 목록과 우측 상세 콘텐츠를 macOS split view로 구성합니다.
+  /// 목록이 비면 안내만 표시하고, 항목이 있으면 목록과 상세 화면을 나란히 표시합니다.
   public var body: some View {
     VStack(spacing: 0) {
       if licenses.isEmpty {
@@ -195,6 +195,7 @@ private extension OpenSourceLicenseDetailView {
     }
   }
 
+  /// 가로와 세로 배치에서 공통으로 사용하는 버전, 라이선스명, 파일명입니다.
   @ViewBuilder
   var metadata: some View {
     Label(license.version, systemImage: "tag")
@@ -220,10 +221,14 @@ private extension OpenSourceLicenseDetailView {
 
 /// 표준 GitHub 저장소 링크만 소유자/저장소로 줄이고 다른 주소는 그대로 표시합니다.
 func repositoryDisplayName(_ address: String) -> String {
-  guard let match = address.wholeMatch(of: #/https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/?/#) else {
+  guard
+    let match = address.wholeMatch(of: #/https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?/#),
+    match.2 != ".",
+    match.2 != ".."
+  else {
     return address
   }
-  return String(match.1)
+  return "\(match.1)/\(match.2)"
 }
 
 /// 기존 선택이 유효하면 유지하고, 아니면 새 목록의 첫 항목을 선택합니다.
