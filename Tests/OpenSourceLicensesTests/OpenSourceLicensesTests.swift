@@ -37,6 +37,21 @@ final class OpenSourceLicensesTests: XCTestCase {
     ])
   }
 
+  /// 가운데로 이동한 선택 항목을 삭제하면 다음 행이 아닌 남은 첫 항목을 표시합니다.
+  @MainActor
+  func testShowsFirstRemainingDetailAfterRemovingSelectedLicense() async {
+    let selected = makeLicense(id: "selected")
+    let updated = makeLicense(id: selected.id, text: "Updated selected license")
+    let first = makeLicense(id: "first", text: "First remaining license")
+    let last = makeLicense(id: "last", text: "Last remaining license")
+
+    await verifyDetails([
+      ([selected, first, last], selected),
+      ([first, updated, last], updated),
+      ([first, last], first)
+    ])
+  }
+
   @MainActor
   private func verifyDetails(
     _ steps: [([OpenSourceLicense], OpenSourceLicense?)],
