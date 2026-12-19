@@ -31,12 +31,22 @@ public struct OpenSourceLicensesView: View {
     _selection = State(initialValue: licenses.first?.id)
   }
 
-  /// 좌측 패키지 목록과 우측 상세 콘텐츠를 macOS split view로 구성합니다.
+  /// 목록이 비면 안내만 표시하고, 항목이 있으면 목록과 상세 화면을 나란히 표시합니다.
   public var body: some View {
-    NavigationSplitView {
-      licenseList
-    } detail: {
-      licenseDetail
+    VStack(spacing: 0) {
+      if licenses.isEmpty {
+        OpenSourceLicensePlaceholderView(
+          title: configuration.noLicensesTitle,
+          systemImage: "doc.text.magnifyingglass",
+          message: configuration.noLicensesMessage
+        )
+      } else {
+        NavigationSplitView {
+          licenseList
+        } detail: {
+          licenseDetail
+        }
+      }
     }
     .navigationTitle(configuration.title)
     .onChange(of: licenses) { _, updatedLicenses in
@@ -56,22 +66,13 @@ private extension OpenSourceLicensesView {
     selection = synchronizedLicenseSelection(selection, with: updatedLicenses)
   }
 
-  /// 패키지 목록과 빈 목록 안내를 표시합니다.
+  /// 선택 가능한 패키지 목록을 표시합니다.
   var licenseList: some View {
     List(licenses, selection: $selection) { license in
       OpenSourceLicenseRowView(license: license)
         .tag(license.id)
     }
     .navigationSplitViewColumnWidth(min: 260, ideal: 300)
-    .overlay {
-      if licenses.isEmpty {
-        OpenSourceLicensePlaceholderView(
-          title: configuration.noLicensesTitle,
-          systemImage: "doc.text.magnifyingglass",
-          message: configuration.noLicensesMessage
-        )
-      }
-    }
   }
 
   /// 선택 상태에 맞는 라이선스 상세 또는 안내 화면을 반환합니다.
@@ -79,12 +80,6 @@ private extension OpenSourceLicensesView {
   var licenseDetail: some View {
     if let selectedLicense {
       OpenSourceLicenseDetailView(license: selectedLicense)
-    } else if licenses.isEmpty {
-      OpenSourceLicensePlaceholderView(
-        title: configuration.noLicensesTitle,
-        systemImage: "doc.text.magnifyingglass",
-        message: configuration.noLicensesMessage
-      )
     } else {
       OpenSourceLicensePlaceholderView(
         title: configuration.selectLicenseTitle,
@@ -143,6 +138,7 @@ private struct OpenSourceLicenseRowView: View {
       .font(.caption)
       .foregroundStyle(.secondary)
       .lineLimit(1)
+      .help(license.licenseName)
     }
     .padding(.vertical, 4)
   }
@@ -173,23 +169,23 @@ private extension OpenSourceLicenseDetailView {
   var header: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(license.name)
-        .font(.largeTitle.bold())
+        .font(.title.bold())
         .textSelection(.enabled)
 
-      HStack(spacing: 8) {
-        Label(license.version, systemImage: "tag")
-        Label(license.licenseName, systemImage: "doc.text")
-        Label(license.licenseFileName, systemImage: "paperclip")
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 12) { metadata }
+        VStack(alignment: .leading, spacing: 6) { metadata }
       }
       .font(.callout)
       .foregroundStyle(.secondary)
 
       if let repositoryURL {
-        Link(license.repositoryURL, destination: repositoryURL)
+        Link(repositoryDisplayName(license.repositoryURL), destination: repositoryURL)
           .font(.callout)
           .lineLimit(1)
           .truncationMode(.middle)
           .help(license.repositoryURL)
+          .accessibilityHint(Text(verbatim: license.repositoryURL))
       } else {
         Text(license.repositoryURL)
           .font(.callout)
@@ -197,6 +193,14 @@ private extension OpenSourceLicenseDetailView {
           .textSelection(.enabled)
       }
     }
+  }
+
+  /// 가로와 세로 배치에서 공통으로 사용하는 버전, 라이선스명, 파일명입니다.
+  @ViewBuilder
+  var metadata: some View {
+    Label(license.version, systemImage: "tag")
+    Label(license.licenseName, systemImage: "doc.text")
+    Label(license.licenseFileName, systemImage: "paperclip")
   }
 
   /// HTTP 또는 HTTPS 저장소 주소만 사용자가 열 수 있는 링크로 반환합니다.
@@ -208,10 +212,23 @@ private extension OpenSourceLicenseDetailView {
   var licenseText: some View {
     Text(license.licenseText)
       .font(.system(.body, design: .monospaced))
+      .lineSpacing(4)
       .foregroundStyle(.primary)
       .textSelection(.enabled)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
+}
+
+/// 표준 GitHub 저장소 링크만 소유자/저장소로 줄이고 다른 주소는 그대로 표시합니다.
+func repositoryDisplayName(_ address: String) -> String {
+  guard
+    let match = address.wholeMatch(of: #/https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?/#),
+    match.2 != ".",
+    match.2 != ".."
+  else {
+    return address
+  }
+  return "\(match.1)/\(match.2)"
 }
 
 /// 기존 선택이 유효하면 유지하고, 아니면 새 목록의 첫 항목을 선택합니다.

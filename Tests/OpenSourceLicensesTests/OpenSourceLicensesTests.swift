@@ -11,6 +11,31 @@ import XCTest
 @testable import OpenSourceLicenses
 
 final class OpenSourceLicensesTests: XCTestCase {
+  func testShortensGitHubRepositoryDisplayName() {
+    XCTAssertEqual(repositoryDisplayName("https://github.com/org/.github"), "org/.github")
+    let name = "swift-man/OpenSourceLicensesView-macos"
+    for suffix in ["", "/"] {
+      XCTAssertEqual(repositoryDisplayName("https://github.com/" + name + suffix), name)
+    }
+  }
+
+  func testKeepsOtherDestinationsVisible() {
+    for address in [
+      "https://gitlab.com/org/project",
+      "https://github.com/org",
+      "https://GitHub.com/org/project",
+      "https://github.com/org/.",
+      "https://github.com/org/../",
+      "https://github.com/org/..",
+      "https://github.com.example.org/org/project",
+      "https://github.com/org/project/issues",
+      "https://github.com/org/project?tab=readme",
+      "http://github.com/org/project"
+    ] {
+      XCTAssertEqual(repositoryDisplayName(address), address)
+    }
+  }
+
   /// 외부 JSON을 공개 모델로 디코딩해 뷰에 주입할 수 있는지 확인합니다.
   func testDecodesExternallyProvidedLicense() throws {
     let data = Data(
