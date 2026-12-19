@@ -58,22 +58,32 @@ final class OpenSourceLicensesTests: XCTestCase {
     window.contentView = host
     defer { window.contentView = nil }
 
-    func verify(_ expected: OpenSourceLicense?) async {
+    func describe(_ license: OpenSourceLicense?) -> String {
+      guard let license else { return "빈 목록" }
+      return "\(license.id) (본문: \(license.licenseText))"
+    }
+
+    func verify(_ expected: OpenSourceLicense?, step: String) async {
       let deadline = ContinuousClock.now + .seconds(15)
       repeat {
         host.layoutSubtreeIfNeeded()
         if didAppear && displayed == expected { return }
         try? await Task.sleep(for: .milliseconds(20))
       } while ContinuousClock.now < deadline
-      XCTFail("상세 화면 전환 실패: \(expected?.id ?? "빈 목록")", line: line)
+      let actual = didAppear ? describe(displayed) : "표시 이벤트 없음"
+      XCTFail(
+        "상세 화면 전환 실패(\(step)): 기대 \(describe(expected)), 실제 \(actual)",
+        line: line
+      )
     }
 
-    await verify(nil)
-    for (licenses, expected) in steps {
+    await verify(nil, step: "초기 화면")
+    for (index, step) in steps.enumerated() {
+      let (licenses, expected) = step
       var view = OpenSourceLicensesView(licenses: licenses)
       view.onDetailChange = initial.onDetailChange
       host.rootView = view
-      await verify(expected)
+      await verify(expected, step: "\(index + 1)단계")
     }
   }
 
