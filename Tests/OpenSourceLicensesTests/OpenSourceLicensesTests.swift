@@ -17,12 +17,37 @@ final class OpenSourceLicensesTests: XCTestCase {
   func testRestoresFirstDetailAfterEmptyList() async {
     let first = makeLicense(id: "first")
     let second = makeLicense(id: "second")
+    await verifyDetails([
+      ([first, second], first),
+      ([], nil),
+      ([second, first], second)
+    ])
+  }
+
+  /// 재정렬 뒤 같은 ID의 본문을 갱신해 이전 관찰값만으로 통과하지 않도록 합니다.
+  @MainActor
+  func testPreservesDetailAfterReorderingLicenses() async {
+    let first = makeLicense(id: "first")
+    let second = makeLicense(id: "second")
+    let updated = makeLicense(id: first.id, text: "Updated license text")
+    await verifyDetails([
+      ([first, second], first),
+      ([second, updated], updated),
+      ([second, first], first)
+    ])
+  }
+
+  @MainActor
+  private func verifyDetails(
+    _ steps: [([OpenSourceLicense], OpenSourceLicense?)],
+    line: UInt = #line
+  ) async {
     _ = NSApplication.shared
     var initial = OpenSourceLicensesView(licenses: [])
-    var displayed: String?
+    var displayed: OpenSourceLicense?
     var didAppear = false
-    initial.onDetailChange = { id in
-      displayed = id
+    initial.onDetailChange = { license in
+      displayed = license
       didAppear = true
     }
     let host = NSHostingView(rootView: initial)
@@ -33,22 +58,22 @@ final class OpenSourceLicensesTests: XCTestCase {
     window.contentView = host
     defer { window.contentView = nil }
 
-    func verify(_ expected: String?, line: UInt = #line) async {
+    func verify(_ expected: OpenSourceLicense?) async {
       let deadline = ContinuousClock.now + .seconds(15)
       repeat {
         host.layoutSubtreeIfNeeded()
         if didAppear && displayed == expected { return }
         try? await Task.sleep(for: .milliseconds(20))
       } while ContinuousClock.now < deadline
-      XCTFail("상세 화면 전환 실패: \(expected ?? "빈 목록")", line: line)
+      XCTFail("상세 화면 전환 실패: \(expected?.id ?? "빈 목록")", line: line)
     }
 
     await verify(nil)
-    for licenses in [[first, second], [], [second, first]] {
+    for (licenses, expected) in steps {
       var view = OpenSourceLicensesView(licenses: licenses)
       view.onDetailChange = initial.onDetailChange
       host.rootView = view
-      await verify(licenses.first?.id)
+      await verify(expected)
     }
   }
 
@@ -201,7 +226,7 @@ final class OpenSourceLicensesTests: XCTestCase {
 
 private extension OpenSourceLicensesTests {
   /// 선택과 URL 검증 테스트에서 사용할 일관된 라이선스 픽스처를 만듭니다.
-  func makeLicense(id: String) -> OpenSourceLicense {
+  func makeLicense(id: String, text: String = "Permission is hereby granted.") -> OpenSourceLicense {
     OpenSourceLicense(
       id: id,
       name: "Sample",
@@ -209,7 +234,7 @@ private extension OpenSourceLicensesTests {
       repositoryURL: "https://example.com/sample",
       licenseName: "MIT License",
       licenseFileName: "LICENSE",
-      licenseText: "Permission is hereby granted."
+      licenseText: text
     )
   }
 }
