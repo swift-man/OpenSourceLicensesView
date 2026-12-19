@@ -19,6 +19,9 @@ public struct OpenSourceLicensesView: View {
   @State
   private var selection: OpenSourceLicense.ID?
 
+  /// 상세 화면이 표시하는 항목의 변화를 관찰합니다.
+  var onDetailChange: ((OpenSourceLicense.ID?) -> Void)?
+
   /// 외부에서 준비한 라이선스 목록과 표시 문구로 화면을 구성합니다.
   ///
   /// 각 라이선스의 `id`는 목록 안에서 고유해야 합니다.
@@ -40,6 +43,7 @@ public struct OpenSourceLicensesView: View {
           systemImage: "doc.text.magnifyingglass",
           message: configuration.noLicensesMessage
         )
+        .onAppear { onDetailChange?(nil) }
       } else {
         NavigationSplitView {
           licenseList
@@ -80,6 +84,9 @@ private extension OpenSourceLicensesView {
   var licenseDetail: some View {
     if let selectedLicense {
       OpenSourceLicenseDetailView(license: selectedLicense)
+        .onChange(of: selectedLicense.id, initial: true) { _, id in
+          onDetailChange?(id)
+        }
     } else {
       OpenSourceLicensePlaceholderView(
         title: configuration.selectLicenseTitle,
