@@ -19,8 +19,8 @@ public struct OpenSourceLicensesView: View {
   @State
   private var selection: OpenSourceLicense.ID?
 
-  /// 상세 화면이 표시하는 항목의 변화를 관찰합니다.
-  var onDetailChange: ((OpenSourceLicense.ID?) -> Void)?
+  /// 같은 ID의 본문 갱신을 포함해 상세 화면에 전달된 항목을 관찰합니다.
+  var onDetailChange: ((OpenSourceLicense?) -> Void)?
 
   /// 외부에서 준비한 라이선스 목록과 표시 문구로 화면을 구성합니다.
   ///
@@ -84,8 +84,8 @@ private extension OpenSourceLicensesView {
   var licenseDetail: some View {
     if let selectedLicense {
       OpenSourceLicenseDetailView(license: selectedLicense)
-        .onChange(of: selectedLicense.id, initial: true) { _, id in
-          onDetailChange?(id)
+        .onChange(of: selectedLicense, initial: true) { _, license in
+          onDetailChange?(license)
         }
     } else {
       OpenSourceLicensePlaceholderView(
