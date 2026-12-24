@@ -94,3 +94,21 @@ jobs:
 
       - name: Run tests
         run: swift test
+
+  tvos:
+    name: Current Swift / tvOS
+    runs-on: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build package for tvOS
+        run: >-
+          xcodebuild build
+          -scheme OpenSourceLicenses
+          -destination 'generic/platform=tvOS'
+          -derivedDataPath .build/tvos
+          CODE_SIGNING_ALLOWED=NO

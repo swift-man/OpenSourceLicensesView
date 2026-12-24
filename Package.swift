@@ -5,7 +5,8 @@ import PackageDescription
 let package = Package(
   name: "OpenSourceLicenses",
   platforms: [
-    .macOS(.v14)
+    .macOS(.v14),
+    .tvOS(.v17)
   ],
   products: [
     .library(

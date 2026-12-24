@@ -247,6 +247,29 @@ final class OpenSourceLicensesTests: XCTestCase {
     XCTAssertNil(openSourceLicenseRepositoryURL(from: "https://"))
     XCTAssertNil(openSourceLicenseRepositoryURL(from: "https:///package"))
   }
+
+  func testJoinsOnlyNonEmptySummaryParts() {
+    XCTAssertEqual(openSourceLicenseSummary(["1.2.0", "MIT", "LICENSE"]), "1.2.0 · MIT · LICENSE")
+    XCTAssertEqual(openSourceLicenseSummary(["", " MIT ", "\n"]), "MIT")
+    XCTAssertEqual(openSourceLicenseSummary(["", ""]), "")
+  }
+
+  func testSplitsLicenseTextIntoParagraphs() {
+    let text = "MIT License\r\n\r\nCopyright (c)\n  holder\n\n\n\nPermission is granted.\n"
+    XCTAssertEqual(
+      openSourceLicenseParagraphs(text),
+      ["MIT License", "Copyright (c)\n  holder", "Permission is granted."]
+    )
+    XCTAssertEqual(openSourceLicenseParagraphs(" \n\n\n"), [])
+  }
+
+  func testStoresSectionFields() {
+    let license = makeLicense(id: "first")
+    let section = OpenSourceLicenseSection(id: "source", title: "Source Code", licenses: [license])
+    XCTAssertEqual(section.id, "source")
+    XCTAssertEqual(section.title, "Source Code")
+    XCTAssertEqual(section.licenses, [license])
+  }
 }
 
 private extension OpenSourceLicensesTests {
