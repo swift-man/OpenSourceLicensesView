@@ -314,6 +314,37 @@ final class OpenSourceLicensesTests: XCTestCase {
       [String(repeating: "x", count: 10), String(repeating: "x", count: 10), "xxxxx"]
     )
     XCTAssertEqual(openSourceLicenseLinePieces("short", limit: 10), ["short"])
+    XCTAssertEqual(openSourceLicenseLinePieces("", limit: 10), [""])
+  }
+
+  /// 줄 앞의 공백과 연속된 공백은 남기고, 나눈 자리의 공백 한 칸만 조각 경계로 바꿉니다.
+  func testKeepsLeadingAndRepeatedSpacesWhenSplittingLine() {
+    let line = "    alpha beta  gamma delta"
+    let pieces = openSourceLicenseLinePieces(line, limit: 12)
+    XCTAssertEqual(pieces, ["    alpha", "beta  gamma", "delta"])
+    XCTAssertEqual(pieces.joined(separator: " "), line)
+    XCTAssertTrue(pieces.allSatisfy { openSourceLicenseColumnCount($0) <= 12 })
+  }
+
+  /// 공백뿐인 긴 줄도 글자를 잃지 않고 한도 길이로 자릅니다.
+  func testCutsLongRunOfSpacesWithoutLosingCharacters() {
+    let pieces = openSourceLicenseLinePieces(String(repeating: " ", count: 25), limit: 10)
+    XCTAssertEqual(pieces.map(\.count), [10, 10, 5])
+  }
+
+  /// 전각 글자는 두 칸으로 세어 줄 수와 분할 위치를 정합니다.
+  func testCountsWideCharactersAsTwoColumns() {
+    XCTAssertEqual(openSourceLicenseColumnCount("abc"), 3)
+    XCTAssertEqual(openSourceLicenseColumnCount("가나다"), 6)
+    let wide = String(repeating: "가", count: 15)
+    XCTAssertEqual(
+      openSourceLicenseReadingUnits("\(wide)\n\(wide)\nshort", maxRows: 3, columns: 20),
+      [wide, "\(wide)\nshort"]
+    )
+    XCTAssertEqual(
+      openSourceLicenseLinePieces(String(repeating: "가", count: 12), limit: 10),
+      ["가가가가가", "가가가가가", "가가"]
+    )
   }
 
   func testStoresSectionFields() {

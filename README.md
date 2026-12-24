@@ -53,7 +53,7 @@ OpenSourceLicensesView(
 - macOS 14 이상 또는 tvOS 17 이상
 - Swift 6.0 이상
 
-CI는 Xcode 16.0의 Swift 6.0과 현재 macOS toolchain에서 전체 SwiftUI 패키지를 빌드하고 테스트하며, 현재 toolchain으로 tvOS용 빌드와 tvOS 시뮬레이터용 테스트 빌드도 확인합니다.
+CI는 Xcode 16.0의 Swift 6.0과 현재 macOS toolchain에서 전체 SwiftUI 패키지를 빌드하고 테스트하며, 현재 toolchain으로 tvOS용 빌드와 tvOS 시뮬레이터용 테스트 빌드도 확인합니다. tvOS에서는 테스트를 컴파일만 하고 실행하지 않습니다.
 
 릴리스별 변경 사항은 [변경 이력](CHANGELOG.md)에서 확인할 수 있습니다.
 

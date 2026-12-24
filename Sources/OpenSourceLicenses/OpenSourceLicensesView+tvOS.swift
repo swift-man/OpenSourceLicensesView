@@ -103,12 +103,16 @@ private extension OpenSourceLicensesView {
         .accessibilityAddTraits(.isHeader)
         .accessibilityHidden(opened != nil)
 
-      if sections.isEmpty {
+      if !sections.contains(where: { !$0.licenses.isEmpty }) {
+        // 고를 행이 없어도 포커스를 받을 곳을 하나 둡니다. 포커스가 화면 안에 없으면
+        // 뒤로 버튼이 `onExitCommand`까지 오지 않습니다.
         VStack(alignment: .leading, spacing: 10) {
           Text(configuration.noLicensesTitle).font(.system(size: 30, weight: .semibold))
           Text(configuration.noLicensesMessage).font(.system(size: 26)).foregroundStyle(.secondary)
         }
         .padding(.horizontal, Layout.focusInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusable()
         .frame(maxHeight: .infinity, alignment: .top)
       } else {
         ScrollView {
@@ -228,6 +232,8 @@ private struct OpenSourceLicenseDetailView: View {
       }
       .lineLimit(1)
       .padding(.horizontal, 30)
+      // 전문이 비어 있으면 읽기 단위가 없으므로 머리말이 포커스를 받아 뒤로 버튼이 동작하게 합니다.
+      .focusable(units.isEmpty)
 
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 4) {

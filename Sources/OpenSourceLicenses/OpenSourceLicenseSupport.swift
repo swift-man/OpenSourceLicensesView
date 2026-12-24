@@ -82,7 +82,8 @@ func openSourceLicenseParagraphs(_ text: String) -> [String] {
 ///
 /// tvOS 전문 화면은 단위마다 포커스를 옮기며 스크롤하므로, 단위 하나가 화면보다 길면 그 아래를
 /// 읽을 수 없습니다. 문단이 `maxRows`줄을 넘으면 줄 경계에서 나누고, 줄바꿈 없이 이어진 긴 줄은
-/// 한 줄을 `columns`자로 어림해 낱말 경계에서 나눕니다. 글자는 빠지거나 바뀌지 않습니다.
+/// 한 줄을 `columns`칸으로 어림해 낱말 경계에서 나눕니다. ASCII가 아닌 글자는 두 칸으로 셉니다.
+/// 글자는 빠지지 않으며, 긴 줄을 나눈 자리의 공백 한 칸만 단위 경계로 바뀝니다.
 func openSourceLicenseReadingUnits(
   _ text: String,
   maxRows: Int = 12,
@@ -102,7 +103,7 @@ func openSourceLicenseReadingUnits(
     }
     for rawLine in paragraph.components(separatedBy: "\n") {
       for line in openSourceLicenseLinePieces(rawLine, limit: maxRows * columns) {
-        let needed = max(1, (line.count + columns - 1) / columns)
+        let needed = max(1, (openSourceLicenseColumnCount(line) + columns - 1) / columns)
         if rows > 0, rows + needed > maxRows { flush() }
         lines.append(line)
         rows += needed
@@ -113,24 +114,48 @@ func openSourceLicenseReadingUnits(
   return units
 }
 
-/// `limit`자를 넘는 줄을 낱말 경계에서 나눕니다. 공백이 없는 긴 낱말은 `limit`자마다 자릅니다.
+/// 고정폭 글꼴에서 차지하는 칸 수를 어림합니다. ASCII는 한 칸, 그 밖의 글자는 두 칸으로 셉니다.
+///
+/// 한글·한자 같은 전각 글자를 반영하기 위한 값이며, 악센트가 붙은 로마자처럼 실제로는 한 칸인
+/// 글자도 두 칸으로 세어 단위를 조금 더 짧게 나눕니다.
+func openSourceLicenseColumnCount(_ text: some StringProtocol) -> Int {
+  text.reduce(0) { $0 + ($1.isASCII ? 1 : 2) }
+}
+
+/// `limit`칸을 넘는 줄을 낱말 경계에서 나눕니다. 공백이 없는 긴 낱말은 `limit`칸에서 자릅니다.
+///
+/// 줄 앞의 공백과 연속된 공백은 그대로 둡니다. 나눈 자리의 공백 한 칸만 조각 경계가 됩니다.
 func openSourceLicenseLinePieces(_ line: String, limit: Int) -> [String] {
-  let limit = max(1, limit)
-  guard line.count > limit else { return [line] }
+  let limit = max(2, limit)
   var pieces: [String] = []
-  var current = ""
-  for word in line.split(separator: " ", omittingEmptySubsequences: false) {
-    var word = String(word)
-    if !current.isEmpty, current.count + 1 + word.count > limit {
-      pieces.append(current)
-      current = ""
+  var rest = Substring(line)
+  while openSourceLicenseColumnCount(rest) > limit {
+    // `limit`칸 안에 들어가는 가장 긴 앞부분의 끝과, 그 안에서 나눌 수 있는 마지막 공백을 찾습니다.
+    var width = 0
+    var end = rest.startIndex
+    var lastSpace: Substring.Index?
+    var sawContent = false
+    while end < rest.endIndex {
+      let character = rest[end]
+      let next = width + (character.isASCII ? 1 : 2)
+      if character == " " {
+        // 공백이 `limit`칸 바로 뒤에 오면 그 자리에서 나눌 수 있습니다.
+        if sawContent, width <= limit { lastSpace = end }
+      } else {
+        sawContent = true
+      }
+      if next > limit { break }
+      width = next
+      end = rest.index(after: end)
     }
-    while word.count > limit {
-      pieces.append(String(word.prefix(limit)))
-      word = String(word.dropFirst(limit))
+    if let lastSpace {
+      pieces.append(String(rest[..<lastSpace]))
+      rest = rest[rest.index(after: lastSpace)...]
+    } else {
+      pieces.append(String(rest[..<end]))
+      rest = rest[end...]
     }
-    current = current.isEmpty ? word : current + " " + word
   }
-  if !current.isEmpty { pieces.append(current) }
+  if !rest.isEmpty || pieces.isEmpty { pieces.append(String(rest)) }
   return pieces
 }
