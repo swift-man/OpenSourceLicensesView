@@ -47,6 +47,7 @@ OpenSourceLicensesView(
 - 섹션 `id`는 넘기는 섹션 전체에서 고유해야 하고 `/`를 넣지 않습니다.
 - 초기화 인자는 플랫폼마다 다릅니다. macOS는 `init(licenses:configuration:)`, tvOS는 닫기 동작을 받는 `init(sections:configuration:onDismiss:)`와 `init(licenses:configuration:onDismiss:)`입니다. 두 플랫폼을 함께 지원하는 앱은 호출부를 `#if os(...)`로 나눕니다.
 - 긴 전문은 화면보다 짧은 단위로 나누어 보여 주며, 리모컨으로 아래로 넘기면 다음 단위로 내려갑니다.
+- 전문 화면이 열린 동안 `sections`가 바뀌면 열린 항목을 새 내용으로 바꾸고, 그 항목이 빠졌으면 목록으로 돌아갑니다.
 
 ## 요구 사항
 

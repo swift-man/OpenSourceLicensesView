@@ -114,19 +114,42 @@ func openSourceLicenseReadingUnits(
   return units
 }
 
-/// 고정폭 글꼴에서 차지하는 칸 수를 어림합니다. ASCII는 한 칸, 그 밖의 글자는 두 칸으로 셉니다.
+/// 고정폭 글꼴에서 차지하는 칸 수를 어림합니다.
 ///
-/// 한글·한자 같은 전각 글자를 반영하기 위한 값이며, 악센트가 붙은 로마자처럼 실제로는 한 칸인
-/// 글자도 두 칸으로 세어 단위를 조금 더 짧게 나눕니다.
+/// ASCII는 한 칸, 탭은 네 칸, 그 밖의 글자는 두 칸으로 셉니다. 한글·한자 같은 전각 글자와 탭
+/// 들여쓰기를 반영하기 위한 값이며, 악센트가 붙은 로마자처럼 실제로는 한 칸인 글자도 두 칸으로
+/// 세어 단위를 조금 더 짧게 나눕니다. 탭은 위치와 관계없이 고정 폭으로 셉니다.
 func openSourceLicenseColumnCount(_ text: some StringProtocol) -> Int {
-  text.reduce(0) { $0 + ($1.isASCII ? 1 : 2) }
+  text.reduce(0) { $0 + openSourceLicenseColumnWidth($1) }
+}
+
+/// 글자 하나가 차지하는 칸 수의 어림값입니다.
+func openSourceLicenseColumnWidth(_ character: Character) -> Int {
+  if character == "\t" { return 4 }
+  return character.isASCII ? 1 : 2
+}
+
+/// 목록 한 행의 식별자입니다. 섹션이 달라도 같은 라이선스가 겹치지 않도록 섹션 id를 앞에 붙입니다.
+func openSourceLicenseRowID(sectionID: String, licenseID: String) -> String {
+  "\(sectionID)/\(licenseID)"
+}
+
+/// 행 식별자에 해당하는 라이선스를 섹션 목록에서 찾습니다. 없으면 `nil`입니다.
+func openSourceLicense(rowID: String, in sections: [OpenSourceLicenseSection]) -> OpenSourceLicense? {
+  for section in sections {
+    for license in section.licenses
+    where openSourceLicenseRowID(sectionID: section.id, licenseID: license.id) == rowID {
+      return license
+    }
+  }
+  return nil
 }
 
 /// `limit`칸을 넘는 줄을 낱말 경계에서 나눕니다. 공백이 없는 긴 낱말은 `limit`칸에서 자릅니다.
 ///
 /// 줄 앞의 공백과 연속된 공백은 그대로 둡니다. 나눈 자리의 공백 한 칸만 조각 경계가 됩니다.
 func openSourceLicenseLinePieces(_ line: String, limit: Int) -> [String] {
-  let limit = max(2, limit)
+  let limit = max(4, limit)
   var pieces: [String] = []
   var rest = Substring(line)
   while openSourceLicenseColumnCount(rest) > limit {
@@ -137,7 +160,7 @@ func openSourceLicenseLinePieces(_ line: String, limit: Int) -> [String] {
     var sawContent = false
     while end < rest.endIndex {
       let character = rest[end]
-      let next = width + (character.isASCII ? 1 : 2)
+      let next = width + openSourceLicenseColumnWidth(character)
       if character == " " {
         // 공백이 `limit`칸 바로 뒤에 오면 그 자리에서 나눌 수 있습니다.
         if sawContent, width <= limit { lastSpace = end }
