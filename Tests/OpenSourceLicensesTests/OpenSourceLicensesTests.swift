@@ -347,6 +347,50 @@ final class OpenSourceLicensesTests: XCTestCase {
     )
   }
 
+  /// 공백이 한도 바로 뒤에 오면 그 자리에서 나누고, 이어지는 공백은 다음 조각에 남깁니다.
+  func testSplitsAtSpaceRightAfterLimit() {
+    XCTAssertEqual(openSourceLicenseLinePieces("abcde fghij", limit: 5), ["abcde", "fghij"])
+    let repeated = "abcde  fg hijkl"
+    let pieces = openSourceLicenseLinePieces(repeated, limit: 5)
+    XCTAssertEqual(pieces, ["abcde", " fg", "hijkl"])
+    XCTAssertEqual(pieces.joined(separator: " "), repeated)
+  }
+
+  /// 공백 없이 자른 뒤에도 남은 부분의 공백을 잃지 않습니다.
+  func testKeepsSpacesAfterCuttingOversizedWord() {
+    let line = "abcdefgh  ij"
+    let pieces = openSourceLicenseLinePieces(line, limit: 5)
+    XCTAssertEqual(pieces, ["abcde", "fgh ", "ij"])
+    XCTAssertEqual(pieces.joined(separator: " ").replacingOccurrences(of: "abcde fgh", with: "abcdefgh"), line)
+  }
+
+  /// 탭은 네 칸으로 세어 탭 들여쓰기가 많은 줄의 줄 수를 어림합니다.
+  func testCountsTabAsFourColumns() {
+    XCTAssertEqual(openSourceLicenseColumnCount("\t\tab"), 10)
+    let line = String(repeating: "\t", count: 6) + "a"
+    XCTAssertEqual(
+      openSourceLicenseReadingUnits("\(line)\n\(line)\nx", maxRows: 3, columns: 20),
+      [line, "\(line)\nx"]
+    )
+    let tabs = String(repeating: "\t", count: 6)
+    XCTAssertEqual(openSourceLicenseLinePieces(tabs, limit: 8).map(\.count), [2, 2, 2])
+  }
+
+  /// 행 식별자로 섹션 목록에서 라이선스를 찾고, 섹션이 다르면 같은 라이선스도 구분합니다.
+  func testFindsLicenseByRowID() {
+    let first = makeLicense(id: "first")
+    let updated = makeLicense(id: "first", text: "Updated text.")
+    let sections = [
+      OpenSourceLicenseSection(id: "content", title: "Content", licenses: [first]),
+      OpenSourceLicenseSection(id: "source", title: "Source", licenses: [updated])
+    ]
+    XCTAssertEqual(openSourceLicenseRowID(sectionID: "source", licenseID: "first"), "source/first")
+    XCTAssertEqual(openSourceLicense(rowID: "content/first", in: sections), first)
+    XCTAssertEqual(openSourceLicense(rowID: "source/first", in: sections), updated)
+    XCTAssertNil(openSourceLicense(rowID: "source/second", in: sections))
+    XCTAssertNil(openSourceLicense(rowID: "source/first", in: []))
+  }
+
   func testStoresSectionFields() {
     let license = makeLicense(id: "first")
     let section = OpenSourceLicenseSection(id: "source", title: "Source Code", licenses: [license])

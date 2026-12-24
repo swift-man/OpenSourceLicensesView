@@ -12,6 +12,7 @@
 - tvOS 17 이상에서 섹션 목록과 라이선스 전문 화면을 표시하는 `OpenSourceLicensesView` 제공
 - 목록을 제목 아래 묶는 `OpenSourceLicenseSection` 공개 모델 제공
 - 현재 toolchain으로 tvOS 빌드와 tvOS 시뮬레이터용 테스트 빌드를 확인하는 CI 작업 추가
+- tvOS 전문 화면이 열린 동안 목록이 바뀌면 열린 항목을 새 내용으로 바꾸고, 항목이 빠지면 목록으로 복귀
 
 ### Changed
 
