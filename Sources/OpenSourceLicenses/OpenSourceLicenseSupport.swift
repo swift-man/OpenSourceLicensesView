@@ -53,11 +53,84 @@ func openSourceLicenseSummary(_ parts: [String]) -> String {
     .joined(separator: " · ")
 }
 
-/// 라이선스 전문을 빈 줄 기준 문단으로 나눕니다. 줄바꿈은 문단 안에 그대로 둡니다.
+/// 라이선스 전문을 문단으로 나눕니다.
+///
+/// 비어 있거나 공백만 있는 줄이 문단 경계입니다. 줄바꿈은 문단 안에 그대로 둡니다.
 func openSourceLicenseParagraphs(_ text: String) -> [String] {
-  text
+  let normalized = text
     .replacingOccurrences(of: "\r\n", with: "\n")
-    .components(separatedBy: "\n\n")
-    .map { $0.trimmingCharacters(in: .newlines) }
-    .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    .replacingOccurrences(of: "\r", with: "\n")
+  var paragraphs: [String] = []
+  var current: [Substring] = []
+  func flush() {
+    guard !current.isEmpty else { return }
+    paragraphs.append(current.joined(separator: "\n"))
+    current.removeAll()
+  }
+  for line in normalized.split(separator: "\n", omittingEmptySubsequences: false) {
+    if line.allSatisfy(\.isWhitespace) {
+      flush()
+    } else {
+      current.append(line)
+    }
+  }
+  flush()
+  return paragraphs
+}
+
+/// 라이선스 전문을 한 번에 읽을 단위로 나눕니다.
+///
+/// tvOS 전문 화면은 단위마다 포커스를 옮기며 스크롤하므로, 단위 하나가 화면보다 길면 그 아래를
+/// 읽을 수 없습니다. 문단이 `maxRows`줄을 넘으면 줄 경계에서 나누고, 줄바꿈 없이 이어진 긴 줄은
+/// 한 줄을 `columns`자로 어림해 낱말 경계에서 나눕니다. 글자는 빠지거나 바뀌지 않습니다.
+func openSourceLicenseReadingUnits(
+  _ text: String,
+  maxRows: Int = 12,
+  columns: Int = 72
+) -> [String] {
+  let maxRows = max(1, maxRows)
+  let columns = max(1, columns)
+  var units: [String] = []
+  for paragraph in openSourceLicenseParagraphs(text) {
+    var lines: [String] = []
+    var rows = 0
+    func flush() {
+      guard !lines.isEmpty else { return }
+      units.append(lines.joined(separator: "\n"))
+      lines.removeAll()
+      rows = 0
+    }
+    for rawLine in paragraph.components(separatedBy: "\n") {
+      for line in openSourceLicenseLinePieces(rawLine, limit: maxRows * columns) {
+        let needed = max(1, (line.count + columns - 1) / columns)
+        if rows > 0, rows + needed > maxRows { flush() }
+        lines.append(line)
+        rows += needed
+      }
+    }
+    flush()
+  }
+  return units
+}
+
+/// `limit`자를 넘는 줄을 낱말 경계에서 나눕니다. 공백이 없는 긴 낱말은 `limit`자마다 자릅니다.
+func openSourceLicenseLinePieces(_ line: String, limit: Int) -> [String] {
+  let limit = max(1, limit)
+  guard line.count > limit else { return [line] }
+  var pieces: [String] = []
+  var current = ""
+  for word in line.split(separator: " ", omittingEmptySubsequences: false) {
+    var word = String(word)
+    if !current.isEmpty, current.count + 1 + word.count > limit {
+      pieces.append(current)
+      current = ""
+    }
+    while word.count > limit {
+      pieces.append(String(word.prefix(limit)))
+      word = String(word.dropFirst(limit))
+    }
+    current = current.isEmpty ? word : current + " " + word
+  }
+  if !current.isEmpty { pieces.append(current) }
+  return pieces
 }

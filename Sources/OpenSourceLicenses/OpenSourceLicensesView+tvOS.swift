@@ -9,7 +9,8 @@ import SwiftUI
 
 /// 섹션으로 묶은 라이선스 목록을 보여주고, 항목을 고르면 전문 화면으로 들어갑니다.
 ///
-/// 배경은 그리지 않습니다. 호스트 앱이 뒤에 깔 화면(어둡게 한 배경 등)을 정합니다.
+/// 배경은 그리지 않습니다. 호스트 앱이 뒤에 깔 화면을 정합니다. 글자는 흰색이므로 어두운 배경 위에
+/// 올려야 합니다.
 /// 리모컨의 뒤로 버튼은 전문 화면에서는 목록으로, 목록에서는 `onDismiss`로 이어집니다.
 public struct OpenSourceLicensesView: View {
   private let sections: [OpenSourceLicenseSection]
@@ -46,11 +47,15 @@ public struct OpenSourceLicensesView: View {
   }
 
   public var body: some View {
-    Group {
+    ZStack {
+      // 목록은 전문 화면 아래에 그대로 둡니다. 스크롤 위치와 화면 밖 행이 남아 있어야
+      // 돌아왔을 때 열었던 행으로 포커스를 되돌릴 수 있습니다.
+      list
+        .opacity(opened == nil ? 1 : 0)
+        .disabled(opened != nil)
+        .accessibilityHidden(opened != nil)
       if let opened {
         OpenSourceLicenseDetailView(license: opened.license)
-      } else {
-        list
       }
     }
     .frame(maxWidth: Layout.contentWidth)
@@ -96,6 +101,7 @@ private extension OpenSourceLicensesView {
         .font(.system(size: 48, weight: .semibold))
         .padding(.horizontal, Layout.focusInset)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityHidden(opened != nil)
 
       if sections.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
@@ -190,13 +196,16 @@ private struct OpenSourceLicenseRowBody: View {
 
 /// 고른 항목의 출처와 라이선스 전문입니다.
 ///
-/// 전문은 문단마다 포커스를 받습니다. 리모컨으로 아래로 넘기면 포커스가 다음 문단으로
-/// 옮겨가며 화면이 따라 내려갑니다.
+/// 전문은 화면보다 짧은 단위로 나뉘어 단위마다 포커스를 받습니다. 리모컨으로 아래로 넘기면
+/// 포커스가 다음 단위로 옮겨가며 화면이 따라 내려갑니다.
 private struct OpenSourceLicenseDetailView: View {
   let license: OpenSourceLicense
+  /// 전문을 나눈 결과입니다. 화면을 다시 그릴 때마다 나누지 않도록 한 번만 계산합니다.
+  private let units: [(offset: Int, text: String)]
 
-  private var paragraphs: [(offset: Int, text: String)] {
-    openSourceLicenseParagraphs(license.licenseText)
+  init(license: OpenSourceLicense) {
+    self.license = license
+    units = openSourceLicenseReadingUnits(license.licenseText)
       .enumerated()
       .map { (offset: $0.offset, text: $0.element) }
   }
@@ -222,8 +231,8 @@ private struct OpenSourceLicenseDetailView: View {
 
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 4) {
-          ForEach(paragraphs, id: \.offset) { paragraph in
-            OpenSourceLicenseParagraph(text: paragraph.text)
+          ForEach(units, id: \.offset) { unit in
+            OpenSourceLicenseParagraph(text: unit.text)
           }
         }
         .padding(.horizontal, 6)
