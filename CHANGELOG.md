@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Added
 
 - tvOS 17 이상에서 섹션 목록과 라이선스 전문 화면을 표시하는 `OpenSourceLicensesView` 제공
@@ -47,6 +49,7 @@
 
 - 저장소 링크를 유효한 호스트가 있는 HTTP 또는 HTTPS URL로 제한
 
-[Unreleased]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/releases/tag/v0.1.0
