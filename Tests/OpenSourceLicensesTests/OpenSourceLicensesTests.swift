@@ -12,6 +12,7 @@ import XCTest
 @testable import OpenSourceLicenses
 
 final class OpenSourceLicensesTests: XCTestCase {
+  #if os(macOS)
   /// 같은 화면에서 목록을 비웠다가 다시 채우면 이전 선택 대신 새 첫 항목을 표시합니다.
   @MainActor
   func testRestoresFirstDetailAfterEmptyList() async {
@@ -101,6 +102,7 @@ final class OpenSourceLicensesTests: XCTestCase {
       await verify(expected, step: "\(index + 1)단계")
     }
   }
+  #endif
 
   func testShortensGitHubRepositoryDisplayName() {
     XCTAssertEqual(repositoryDisplayName("https://github.com/org/.github"), "org/.github")
@@ -246,6 +248,111 @@ final class OpenSourceLicensesTests: XCTestCase {
     XCTAssertNil(openSourceLicenseRepositoryURL(from: "https://exa mple.com"))
     XCTAssertNil(openSourceLicenseRepositoryURL(from: "https://"))
     XCTAssertNil(openSourceLicenseRepositoryURL(from: "https:///package"))
+  }
+
+  func testJoinsOnlyNonEmptySummaryParts() {
+    XCTAssertEqual(openSourceLicenseSummary(["1.2.0", "MIT", "LICENSE"]), "1.2.0 · MIT · LICENSE")
+    XCTAssertEqual(openSourceLicenseSummary(["", " MIT ", "\n"]), "MIT")
+    XCTAssertEqual(openSourceLicenseSummary(["", ""]), "")
+  }
+
+  func testSplitsLicenseTextIntoParagraphs() {
+    let text = "MIT License\r\n\r\nCopyright (c)\n  holder\n\n\n\nPermission is granted.\n"
+    XCTAssertEqual(
+      openSourceLicenseParagraphs(text),
+      ["MIT License", "Copyright (c)\n  holder", "Permission is granted."]
+    )
+    XCTAssertEqual(openSourceLicenseParagraphs(" \n\n\n"), [])
+  }
+
+  /// 공백만 있는 줄과 CR 줄바꿈도 문단 경계로 봅니다.
+  func testTreatsWhitespaceOnlyLinesAsParagraphBreaks() {
+    XCTAssertEqual(openSourceLicenseParagraphs("first\n \nsecond\n\t\nthird"), ["first", "second", "third"])
+    XCTAssertEqual(openSourceLicenseParagraphs("first\r\rsecond"), ["first", "second"])
+  }
+
+  /// 줄 수가 한도를 넘는 문단은 줄 경계에서 나누고 줄 순서와 내용을 지킵니다.
+  func testSplitsLongParagraphIntoReadingUnits() {
+    let lines = (1...30).map { "line \($0)" }
+    let units = openSourceLicenseReadingUnits(lines.joined(separator: "\n"), maxRows: 12, columns: 72)
+    XCTAssertEqual(units.map { $0.components(separatedBy: "\n").count }, [12, 12, 6])
+    XCTAssertEqual(units.joined(separator: "\n"), lines.joined(separator: "\n"))
+  }
+
+  /// 짧은 문단은 그대로 두고 문단 경계를 넘어 합치지 않습니다.
+  func testKeepsShortParagraphsAsSeparateReadingUnits() {
+    XCTAssertEqual(
+      openSourceLicenseReadingUnits("MIT License\n\nCopyright\nholder", maxRows: 12, columns: 72),
+      ["MIT License", "Copyright\nholder"]
+    )
+    XCTAssertEqual(openSourceLicenseReadingUnits(" \n"), [])
+  }
+
+  /// 줄바꿈 없이 이어진 긴 줄은 화면에서 접히는 줄 수를 어림해 낱말 경계에서 나눕니다.
+  func testSplitsUnwrappedLineAtWordBoundaries() {
+    let words = Array(repeating: "word", count: 100)
+    let units = openSourceLicenseReadingUnits(words.joined(separator: " "), maxRows: 2, columns: 20)
+    XCTAssertGreaterThan(units.count, 1)
+    XCTAssertTrue(units.allSatisfy { $0.count <= 40 })
+    XCTAssertEqual(units.joined(separator: " "), words.joined(separator: " "))
+  }
+
+  /// 접혀서 여러 줄이 되는 줄은 그만큼 줄 수로 셉니다.
+  func testCountsWrappedRowsWhenGroupingLines() {
+    let long = String(repeating: "a", count: 30)
+    XCTAssertEqual(
+      openSourceLicenseReadingUnits("\(long)\n\(long)\nshort", maxRows: 3, columns: 20),
+      [long, "\(long)\nshort"]
+    )
+  }
+
+  /// 공백이 없는 긴 낱말도 한도 길이로 잘라 빠짐없이 남깁니다.
+  func testCutsOversizedWordWithoutLosingCharacters() {
+    let word = String(repeating: "x", count: 25)
+    XCTAssertEqual(
+      openSourceLicenseLinePieces(word, limit: 10),
+      [String(repeating: "x", count: 10), String(repeating: "x", count: 10), "xxxxx"]
+    )
+    XCTAssertEqual(openSourceLicenseLinePieces("short", limit: 10), ["short"])
+    XCTAssertEqual(openSourceLicenseLinePieces("", limit: 10), [""])
+  }
+
+  /// 줄 앞의 공백과 연속된 공백은 남기고, 나눈 자리의 공백 한 칸만 조각 경계로 바꿉니다.
+  func testKeepsLeadingAndRepeatedSpacesWhenSplittingLine() {
+    let line = "    alpha beta  gamma delta"
+    let pieces = openSourceLicenseLinePieces(line, limit: 12)
+    XCTAssertEqual(pieces, ["    alpha", "beta  gamma", "delta"])
+    XCTAssertEqual(pieces.joined(separator: " "), line)
+    XCTAssertTrue(pieces.allSatisfy { openSourceLicenseColumnCount($0) <= 12 })
+  }
+
+  /// 공백뿐인 긴 줄도 글자를 잃지 않고 한도 길이로 자릅니다.
+  func testCutsLongRunOfSpacesWithoutLosingCharacters() {
+    let pieces = openSourceLicenseLinePieces(String(repeating: " ", count: 25), limit: 10)
+    XCTAssertEqual(pieces.map(\.count), [10, 10, 5])
+  }
+
+  /// 전각 글자는 두 칸으로 세어 줄 수와 분할 위치를 정합니다.
+  func testCountsWideCharactersAsTwoColumns() {
+    XCTAssertEqual(openSourceLicenseColumnCount("abc"), 3)
+    XCTAssertEqual(openSourceLicenseColumnCount("가나다"), 6)
+    let wide = String(repeating: "가", count: 15)
+    XCTAssertEqual(
+      openSourceLicenseReadingUnits("\(wide)\n\(wide)\nshort", maxRows: 3, columns: 20),
+      [wide, "\(wide)\nshort"]
+    )
+    XCTAssertEqual(
+      openSourceLicenseLinePieces(String(repeating: "가", count: 12), limit: 10),
+      ["가가가가가", "가가가가가", "가가"]
+    )
+  }
+
+  func testStoresSectionFields() {
+    let license = makeLicense(id: "first")
+    let section = OpenSourceLicenseSection(id: "source", title: "Source Code", licenses: [license])
+    XCTAssertEqual(section.id, "source")
+    XCTAssertEqual(section.title, "Source Code")
+    XCTAssertEqual(section.licenses, [license])
   }
 }
 
