@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Fixed
+
+- 멀티플랫폼 앱에서 iOS 16 미만을 대상으로 공통 코드를 컴파일할 때 저장소 주소 축약에 쓰는 정규식 때문에 빌드가 실패하던 문제 수정 (#18)
+
 ## [0.3.0] - 2026-12-24
 
 ### Added
@@ -49,7 +55,8 @@
 
 - 저장소 링크를 유효한 호스트가 있는 HTTP 또는 HTTPS URL로 제한
 
-[Unreleased]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/swift-man/OpenSourceLicensesView/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/swift-man/OpenSourceLicensesView/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/swift-man/OpenSourceLicensesView-macos/releases/tag/v0.1.0
