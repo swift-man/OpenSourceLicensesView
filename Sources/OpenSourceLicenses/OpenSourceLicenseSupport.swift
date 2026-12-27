@@ -8,6 +8,7 @@ import Foundation
 /// 표준 GitHub 저장소 링크만 소유자/저장소로 줄이고 다른 주소는 그대로 표시합니다.
 func repositoryDisplayName(_ address: String) -> String {
   guard
+    #available(iOS 16, *),
     let match = address.wholeMatch(of: #/https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+)/?/#),
     match.2 != ".",
     match.2 != ".."
